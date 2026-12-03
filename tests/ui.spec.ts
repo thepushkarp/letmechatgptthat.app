@@ -1,11 +1,21 @@
 import { test, expect } from "@playwright/test";
 
+const GITHUB_REPOSITORY = "https://github.com/thepushkarp/letmechatgptthat.app";
+const GITHUB_REPOSITORY_API =
+  "https://api.github.com/repos/thepushkarp/letmechatgptthat.app";
+
 test.beforeEach(async ({ context }) => {
   // Never submit the test question to ChatGPT, even when playback redirects automatically.
   await context.route("https://chatgpt.com/**", (route) =>
     route.fulfill({
       contentType: "text/html",
       body: "<h1>ChatGPT destination intercepted</h1>",
+    })
+  );
+  await context.route(GITHUB_REPOSITORY_API, (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: { stargazers_count: 0 },
     })
   );
 });
@@ -241,18 +251,35 @@ test("reduced motion, long text, skip, and keyboard navigation", async ({
 
 test("system themes, FAQ, expired link, icons, and narrow reflow", async ({
   page,
+  context,
 }, testInfo) => {
   await page.goto("/");
-  for (const [theme, color] of [
-    ["light", "rgb(255, 255, 255)"],
-    ["dark", "rgb(13, 13, 13)"],
+  const star = page.getByRole("link", { name: /^Star on GitHub/ });
+  await expect(star.getByText("Star on GitHub", { exact: true })).toBeVisible();
+  await expect(star.getByText("0", { exact: true })).toBeVisible();
+  for (const [theme, background, foreground] of [
+    ["light", "rgb(255, 255, 255)", "rgb(23, 23, 23)"],
+    ["dark", "rgb(13, 13, 13)", "rgb(236, 236, 236)"],
   ] as const) {
     await page.emulateMedia({ colorScheme: theme });
-    await expect(page.locator("body")).toHaveCSS("background-color", color);
+    await expect(page.locator("body")).toHaveCSS(
+      "background-color",
+      background
+    );
+    await expect(star).toHaveCSS("color", foreground);
   }
   await page.emulateMedia({
     colorScheme: testInfo.project.name.endsWith("light") ? "light" : "dark",
   });
+  await context.route(GITHUB_REPOSITORY, (route) =>
+    route.fulfill({ body: "GitHub" })
+  );
+  const popupPromise = page.waitForEvent("popup");
+  await star.press("Enter");
+  const popup = await popupPromise;
+  await expect(popup).toHaveURL(GITHUB_REPOSITORY);
+  await popup.close();
+
   await page.getByRole("link", { name: "FAQ", exact: true }).click();
   const disclosure = page
     .locator("summary")
@@ -288,4 +315,42 @@ test("system themes, FAQ, expired link, icons, and narrow reflow", async ({
   await expect(
     page.getByRole("button", { name: "Create link" })
   ).toBeInViewport();
+  await expect(star).toBeInViewport();
+});
+
+test("GitHub star count is formatted and the link works without the count", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.route(GITHUB_REPOSITORY_API, (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: { stargazers_count: 1234 },
+    })
+  );
+  await page.goto("/");
+  const star = page.getByRole("link", { name: /^Star on GitHub/ });
+  const count = await page.evaluate(() => (1234).toLocaleString());
+  await expect(star.getByText(count, { exact: true })).toBeVisible();
+  await expect(star).toHaveAccessibleName(
+    `Star on GitHub, ${count} stars (opens in a new tab)`
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320
+  );
+
+  await page.route(GITHUB_REPOSITORY_API, (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { "access-control-allow-origin": "*" },
+    })
+  );
+  const rateLimited = page.waitForResponse(
+    (response) =>
+      response.url() === GITHUB_REPOSITORY_API && response.status() === 429
+  );
+  await page.reload();
+  await rateLimited;
+  await expect(star).toHaveText("Star on GitHub");
+  await expect(star).toHaveAttribute("href", GITHUB_REPOSITORY);
 });

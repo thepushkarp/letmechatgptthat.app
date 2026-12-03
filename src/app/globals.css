@@ -119,6 +119,8 @@ a {
   padding: 18px 28px;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   min-height: 72px;
 }
 .site-name {
@@ -305,6 +307,18 @@ textarea.composer-text:focus-visible {
 }
 .button:disabled {
   opacity: 0.55;
+}
+.github-star {
+  gap: 6px;
+  margin-inline-start: auto;
+  padding-inline: 12px;
+  font-size: 13px;
+}
+.github-star-count {
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 .link-result {
   margin-top: 20px;
