@@ -119,6 +119,8 @@ a {
   padding: 18px 28px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   min-height: 72px;
 }
 .site-name {
@@ -305,6 +307,11 @@ textarea.composer-text:focus-visible {
 }
 .button:disabled {
   opacity: 0.55;
+}
+.github-star {
+  gap: 6px;
+  padding-inline: 12px;
+  font-size: 13px;
 }
 .link-result {
   margin-top: 20px;

@@ -241,18 +241,34 @@ test("reduced motion, long text, skip, and keyboard navigation", async ({
 
 test("system themes, FAQ, expired link, icons, and narrow reflow", async ({
   page,
+  context,
 }, testInfo) => {
   await page.goto("/");
-  for (const [theme, color] of [
-    ["light", "rgb(255, 255, 255)"],
-    ["dark", "rgb(13, 13, 13)"],
+  const star = page.getByRole("link", {
+    name: "Star on GitHub (opens in a new tab)",
+  });
+  for (const [theme, background, foreground] of [
+    ["light", "rgb(255, 255, 255)", "rgb(23, 23, 23)"],
+    ["dark", "rgb(13, 13, 13)", "rgb(236, 236, 236)"],
   ] as const) {
     await page.emulateMedia({ colorScheme: theme });
-    await expect(page.locator("body")).toHaveCSS("background-color", color);
+    await expect(page.locator("body")).toHaveCSS(
+      "background-color",
+      background
+    );
+    await expect(star).toHaveCSS("color", foreground);
   }
   await page.emulateMedia({
     colorScheme: testInfo.project.name.endsWith("light") ? "light" : "dark",
   });
+  const repository = "https://github.com/thepushkarp/letmechatgptthat.app";
+  await context.route(repository, (route) => route.fulfill({ body: "GitHub" }));
+  const popupPromise = page.waitForEvent("popup");
+  await star.press("Enter");
+  const popup = await popupPromise;
+  await expect(popup).toHaveURL(repository);
+  await popup.close();
+
   await page.getByRole("link", { name: "FAQ", exact: true }).click();
   const disclosure = page
     .locator("summary")
@@ -288,4 +304,5 @@ test("system themes, FAQ, expired link, icons, and narrow reflow", async ({
   await expect(
     page.getByRole("button", { name: "Create link" })
   ).toBeInViewport();
+  await expect(star).toBeInViewport();
 });
